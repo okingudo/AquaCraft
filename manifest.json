@@ -2,29 +2,22 @@
   "format_version": 2,
   "header": {
     "name": "AquaCraft",
-    "description": "Simulação experimental de ondas e correnteza para Minecraft Bedrock.",
+    "description": "Ondas visuais experimentais para Minecraft Bedrock.",
     "uuid": "8a7d4c3e-2b1f-4d6a-9c8e-1f3a5b7d9e20",
-    "version": [
-      0,
-      1,
-      0
-    ],
-    "min_engine_version": [
-      1,
-      21,
-      0
-    ]
+    "version": [0, 2, 0],
+    "min_engine_version": [1, 21, 90]
   },
   "modules": [
+    {
+      "type": "data",
+      "uuid": "6f5e4d3c-2b1a-4987-8c6d-5e4f3a2b1c09",
+      "version": [0, 2, 0]
+    },
     {
       "type": "script",
       "language": "javascript",
       "uuid": "4b2e6d8f-1a3c-4e5b-8d7f-9a0b2c4d6e81",
-      "version": [
-        0,
-        1,
-        0
-      ],
+      "version": [0, 2, 0],
       "entry": "scripts/main.js"
     }
   ],
@@ -35,11 +28,7 @@
     },
     {
       "uuid": "b31a9f62-7d4e-4c80-a2f1-6e9b3d5c7a10",
-      "version": [
-        0,
-        1,
-        0
-      ]
+      "version": [0, 2, 0]
     }
   ]
 }
