@@ -1,0 +1,29 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "AquaCraft Resources",
+    "description": "Modelos e aparência da superfície de ondas AquaCraft.",
+    "uuid": "b31a9f62-7d4e-4c80-a2f1-6e9b3d5c7a10",
+    "version": [
+      0,
+      1,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      0
+    ]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "c42b0e73-8f5a-4d91-b3a2-7f0c4e6d8b21",
+      "version": [
+        0,
+        1,
+        0
+      ]
+    }
+  ]
+}
