@@ -1,0 +1,30 @@
+name: Build AquaCraft addon
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build mcpack files
+        run: |
+          mkdir -p build
+          zip -r build/AquaCraft_BP.mcpack manifest.json scripts blocks
+          cd resource_pack
+          zip -r ../build/AquaCraft_RP.mcpack .
+          cd ../build
+          zip -r AquaCraft.mcaddon AquaCraft_BP.mcpack AquaCraft_RP.mcpack
+
+      - name: Upload addon
+        uses: actions/upload-artifact@v4
+        with:
+          name: AquaCraft-mcaddon
+          path: build/AquaCraft.mcaddon
+          if-no-files-found: error
+          retention-days: 30
