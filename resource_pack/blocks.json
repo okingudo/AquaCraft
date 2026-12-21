@@ -1,0 +1,11 @@
+{
+  "format_version": [
+    1,
+    1,
+    0
+  ],
+  "aquacraft:wave_surface": {
+    "textures": "aquacraft_water",
+    "sound": "water"
+  }
+}
