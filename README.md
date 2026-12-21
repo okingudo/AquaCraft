@@ -2,38 +2,36 @@
 
 Addon experimental de simulação de água para Minecraft Bedrock.
 
-## Estado atual — protótipo 0.1
+## Protótipo 0.2
 
 - Detecta a entrada de jogadores na água.
-- Usa a velocidade vertical observada antes da entrada para estimar a intensidade do impacto.
-- Mantém uma simulação leve de ondas em uma grade de posições X/Z.
-- Inclui uma trava temporária para evitar contar o mesmo mergulho várias vezes.
-- Não envia mensagens de depuração ao chat.
+- Estima a intensidade pelo movimento vertical anterior ao impacto.
+- Evita contar o mesmo mergulho repetidamente com um cooldown.
+- Calcula uma onda que se propaga radialmente por uma grade de posições X/Z.
+- Cada célula recebe uma altura discreta de 0 a 4; o nível 2 é neutro.
+- Não usa partículas nem envia mensagens de depuração ao chat.
+- Aplica um impulso pequeno e experimental a jogadores/barcos próximos.
 
-## Limitações desta versão
+## Limitação visual atual
 
-A Script API não oferece uma função para mudar diretamente a altura da água vanilla. A grade de ondas ainda é apenas a simulação interna; ela não deforma a superfície visual nesta versão. O próximo passo é testar uma representação visual por blocos/estados personalizados, sem alterar ou substituir a água normal do mundo.
-
-Os impulsos em jogadores e barcos também precisam ser testados no jogo e ajustados com cuidado; entidades e versões diferentes podem responder de formas diferentes.
+A grade calcula a altura de cada posição, mas ainda não modifica a superfície visível. A água vanilla não expõe uma propriedade de altura individual que a Script API possa alterar. O próximo passo é conectar `heightStep` a um bloco visual personalizado, posicionado como uma camada de superfície. Isso precisa ser testado para garantir que não atrapalhe a natação nem o fluxo normal da água.
 
 ## Estrutura
 
-- `manifest.json`: identificação do Behavior Pack e dependência da Script API.
-- `scripts/main.js`: detecção de impacto, grade de ondas e atualização local.
+- `manifest.json`: manifesto do Behavior Pack.
+- `scripts/main.js`: detecção de impacto e interação com entidades.
+- `scripts/wave-engine.js`: propagação e cálculo das alturas por posição.
 
-## Instalação para teste
+## Teste
 
-1. Baixe o repositório como ZIP ou empacote o conteúdo como Behavior Pack.
-2. Importe no Minecraft Bedrock.
-3. Ative o Behavior Pack no mundo.
-4. Se o jogo solicitar, habilite os recursos experimentais necessários para scripts.
-5. Teste em um mundo de cópia antes de usar em um mundo importante.
+1. Ative o Behavior Pack em uma cópia do mundo.
+2. Entre na água com um salto baixo e depois com um salto mais alto.
+3. Confirme que não aparecem mensagens no chat.
+4. Teste com um barco e outro jogador por perto.
 
 ## Próximas etapas
 
-1. Confirmar que o pack carrega na versão Bedrock usada.
-2. Ajustar a detecção e a trava de impacto.
-3. Testar impulsos leves em jogadores e barcos.
-4. Projetar uma superfície de onda visível com blocos personalizados e medir o custo de desempenho.
-
-> Projeto experimental. Ainda não é um shader nem um sistema de física completo.
+1. Confirmar carregamento da versão da Script API no Bedrock do dispositivo.
+2. Criar o bloco visual de superfície com estados de altura.
+3. Aplicar e restaurar as células sem substituir a água original.
+4. Medir desempenho em áreas maiores.
