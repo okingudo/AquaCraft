@@ -1,12 +1,10 @@
-import { system, world } from "@minecraft/server";
+import { BlockPermutation, system, world } from "@minecraft/server";
 import { WaveEngine } from "./wave-engine.js";
-
-// AquaCraft 0.2 — detecção de impacto + grade de onda propagante.
-// Sem mensagens no chat e sem partículas. A altura calculada fica na grade
-// até conectarmos as células ao bloco visual personalizado.
 
 const previousStates = new Map();
 const impactCooldowns = new Map();
+const placedOverlays = new Map();
+
 const waveEngine = new WaveEngine({
   speed: 0.34,
   maxRadius: 7,
@@ -22,30 +20,49 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
-function isWaterAt(dimension, x, y, z) {
+function getBlock(dimension, x, y, z) {
   try {
-    const block = dimension.getBlock({
+    return dimension.getBlock({
       x: Math.floor(x),
       y: Math.floor(y),
       z: Math.floor(z)
     });
-    return !!block && (block.typeId === "minecraft:water" ||
-      block.typeId.includes("water"));
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+function isWaterBlock(block) {
+  return !!block && (
+    block.typeId === "minecraft:water" ||
+    block.typeId.includes("water")
+  );
+}
+
+function findWaterSurface(dimension, x, y, z) {
+  const baseY = Math.floor(y);
+  for (let offset = 2; offset >= -3; offset--) {
+    const waterY = baseY + offset;
+    const water = getBlock(dimension, x, waterY, z);
+    const above = getBlock(dimension, x, waterY + 1, z);
+    if (isWaterBlock(water) && above && (
+      above.typeId === "minecraft:air" ||
+      above.typeId === "aquacraft:wave_surface"
+    )) {
+      return waterY;
+    }
+  }
+  return undefined;
 }
 
 function entityTouchesWater(entity) {
   const p = entity.location;
-  return isWaterAt(entity.dimension, p.x, p.y, p.z) ||
-    isWaterAt(entity.dimension, p.x, p.y + 0.6, p.z);
+  return !!findWaterSurface(entity.dimension, p.x, p.y, p.z);
 }
 
 function applyGentlePush(dimension, origin, strength, source) {
   const radius = 2 + strength * 2;
   let nearby;
-
   try {
     nearby = dimension.getEntities({ location: origin, maxDistance: radius });
   } catch {
@@ -54,7 +71,6 @@ function applyGentlePush(dimension, origin, strength, source) {
 
   for (const entity of nearby) {
     if (entity.id === source.id) continue;
-
     const isPlayer = entity.typeId === "minecraft:player";
     const isBoat = entity.typeId.includes("boat");
     if (!isPlayer && !isBoat) continue;
@@ -64,9 +80,7 @@ function applyGentlePush(dimension, origin, strength, source) {
     const distance = Math.sqrt(dx * dx + dz * dz);
     if (distance < 0.1 || distance > radius) continue;
 
-    const falloff = 1 - distance / radius;
-    const force = (0.015 + strength * 0.055) * falloff;
-
+    const force = (0.015 + strength * 0.055) * (1 - distance / radius);
     try {
       entity.applyImpulse({
         x: (dx / distance) * force,
@@ -74,7 +88,7 @@ function applyGentlePush(dimension, origin, strength, source) {
         z: (dz / distance) * force
       });
     } catch {
-      // Algumas entidades não aceitam impulso em todos os estados.
+      // Entidade pode não aceitar impulso neste estado.
     }
   }
 }
@@ -83,7 +97,6 @@ function detectImpacts() {
   for (const player of world.getAllPlayers()) {
     let inWater;
     let velocity;
-
     try {
       inWater = entityTouchesWater(player);
       velocity = player.getVelocity();
@@ -96,7 +109,6 @@ function detectImpacts() {
 
     if (old && !old.inWater && inWater && system.currentTick >= cooldownUntil) {
       const impactSpeed = Math.abs(old.velocityY);
-
       if (impactSpeed >= MIN_IMPACT_SPEED) {
         const strength = clamp(
           (impactSpeed - MIN_IMPACT_SPEED) /
@@ -105,16 +117,25 @@ function detectImpacts() {
           1
         );
 
-        waveEngine.addImpact(
-          player.dimension.id,
+        const surfaceY = findWaterSurface(
+          player.dimension,
           player.location.x,
-          player.location.z,
-          strength,
-          system.currentTick
+          player.location.y,
+          player.location.z
         );
 
-        applyGentlePush(player.dimension, player.location, strength, player);
-        impactCooldowns.set(player.id, system.currentTick + COOLDOWN_TICKS);
+        if (surfaceY !== undefined) {
+          waveEngine.addImpact(
+            player.dimension.id,
+            player.location.x,
+            surfaceY,
+            player.location.z,
+            strength,
+            system.currentTick
+          );
+          applyGentlePush(player.dimension, player.location, strength, player);
+          impactCooldowns.set(player.id, system.currentTick + COOLDOWN_TICKS);
+        }
       }
     }
 
@@ -125,10 +146,70 @@ function detectImpacts() {
   }
 }
 
+function applyWaveCells(cells) {
+  const current = new Map();
+
+  for (const cell of cells.values()) {
+    let dimension;
+    try {
+      dimension = world.getDimension(cell.dimensionId);
+    } catch {
+      continue;
+    }
+
+    const waterY = findWaterSurface(dimension, cell.x + 0.5, cell.y, cell.z + 0.5);
+    if (waterY === undefined) continue;
+
+    const overlayY = waterY + 1;
+    const block = getBlock(dimension, cell.x, overlayY, cell.z);
+    if (!block || (
+      block.typeId !== "minecraft:air" &&
+      block.typeId !== "aquacraft:wave_surface"
+    )) continue;
+
+    const key = cell.dimensionId + ":" + cell.x + ":" + overlayY + ":" + cell.z;
+    current.set(key, {
+      dimension,
+      x: cell.x,
+      y: overlayY,
+      z: cell.z,
+      heightStep: cell.heightStep
+    });
+
+    const previous = placedOverlays.get(key);
+    if (previous && previous.heightStep === cell.heightStep &&
+        block.typeId === "aquacraft:wave_surface") {
+      continue;
+    }
+
+    try {
+      const permutation = BlockPermutation.resolve("aquacraft:wave_surface", {
+        "aquacraft:height": cell.heightStep
+      });
+      block.setPermutation(permutation);
+    } catch {
+      // Se o bloco customizado não estiver ativo, não altera o mundo.
+    }
+  }
+
+  for (const [key, old] of placedOverlays) {
+    if (current.has(key)) continue;
+    const block = getBlock(old.dimension, old.x, old.y, old.z);
+    if (block && block.typeId === "aquacraft:wave_surface") {
+      try {
+        block.setType("minecraft:air");
+      } catch {
+        // Bloco pode ter sido descarregado ou substituído.
+      }
+    }
+  }
+
+  placedOverlays.clear();
+  for (const [key, value] of current) placedOverlays.set(key, value);
+}
+
 system.runInterval(() => {
   detectImpacts();
-
-  // Cada célula contém a altura discreta calculada para aquela posição.
-  // Próxima etapa: aplicar heightStep ao bloco visual de superfície.
-  waveEngine.update(system.currentTick);
+  const cells = waveEngine.update(system.currentTick);
+  applyWaveCells(cells);
 }, UPDATE_EVERY_TICKS);
