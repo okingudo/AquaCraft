@@ -18,7 +18,7 @@ jobs:
       - name: Build mcpack files
         run: |
           mkdir -p build
-          zip -r build/Create_Bedrock_Edition_BP.mcpack manifest.json scripts blocks items recipes
+          zip -r build/Create_Bedrock_Edition_BP.mcpack manifest.json scripts items recipes
           cd resource_pack
           zip -r ../build/Create_Bedrock_Edition_RP.mcpack .
           cd ../build
