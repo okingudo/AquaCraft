@@ -1,0 +1,14 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:item": {
+    "description": {
+      "identifier": "create_bedrock:mechanical_glue",
+      "menu_category": { "category": "equipment" }
+    },
+    "components": {
+      "minecraft:icon": { "texture": "mechanical_glue" },
+      "minecraft:max_stack_size": 64,
+      "minecraft:display_name": { "value": "Cola Mecânica" }
+    }
+  }
+}
