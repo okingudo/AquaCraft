@@ -3,7 +3,7 @@
   "minecraft:geometry": [
     {
       "description": {
-        "identifier": "geometry.aquacraft.wave_h0",
+        "identifier": "geometry.aquacraft.h0",
         "texture_width": 16,
         "texture_height": 16,
         "visible_bounds_width": 1,
@@ -26,12 +26,12 @@
             {
               "origin": [
                 0,
-                13,
+                -4,
                 0
               ],
               "size": [
                 16,
-                1,
+                4,
                 16
               ],
               "uv": [
