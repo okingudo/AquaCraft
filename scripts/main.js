@@ -12,11 +12,13 @@ function distance(a, b) {
   return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-world.afterEvents.itemUseOn.subscribe((event) => {
-  const player = event.source;
-  const item = event.itemStack;
+world.afterEvents.playerInteractWithBlock.subscribe((event) => {
+  const player = event.player;
+  const item = event.beforeItemStack ?? event.itemStack;
   const block = event.block;
+
   if (!player || !item || item.typeId !== GLUE_ITEM || !block) return;
+  if (event.isFirstEvent === false) return;
 
   const point = {
     x: block.location.x,
@@ -28,22 +30,17 @@ world.afterEvents.itemUseOn.subscribe((event) => {
 
   if (!previous) {
     selectedAnchors.set(player.id, point);
-    player.sendMessage("§6[Create] §ePrimeiro bloco selecionado. Use a cola em outro bloco para conectar.");
+    player.sendMessage("§6[Create] §ePrimeiro bloco selecionado! Agora toque em outro bloco a até 16 blocos.");
     return;
   }
 
   if (previous.dimensionId !== point.dimensionId) {
     selectedAnchors.delete(player.id);
-    player.sendMessage("§c[Create] A conexão precisa estar na mesma dimensão. Selecione novamente.");
+    player.sendMessage("§c[Create] A conexão precisa estar na mesma dimensão. Toque em um bloco para começar de novo.");
     return;
   }
 
   const distanceBetween = distance(previous, point);
-  if (distanceBetween > MAX_LINK_DISTANCE) {
-    selectedAnchors.set(player.id, point);
-    player.sendMessage("§c[Create] Muito longe! Primeiro ponto atualizado para este bloco.");
-    return;
-  }
 
   if (distanceBetween === 0) {
     selectedAnchors.delete(player.id);
@@ -51,13 +48,25 @@ world.afterEvents.itemUseOn.subscribe((event) => {
     return;
   }
 
+  if (distanceBetween > MAX_LINK_DISTANCE) {
+    selectedAnchors.set(player.id, point);
+    player.sendMessage("§c[Create] Muito longe! Este bloco virou o novo primeiro ponto.");
+    return;
+  }
+
   const id = player.id + ":" + String(world.getAbsoluteTime());
   links.set(id, { a: previous, b: point, owner: player.id });
   selectedAnchors.delete(player.id);
-  player.sendMessage("§6[Create] §aDois blocos conectados com cola mecânica!");
-  player.sendMessage("§7Protótipo: conexão registrada apenas durante esta sessão. Estruturas móveis ainda estão em desenvolvimento.");
+  player.sendMessage("§6[Create] §aConexão de cola registrada entre os dois blocos!");
+  player.sendMessage("§7Aviso: por enquanto é só um registro visual/lógico; ainda não movimenta estruturas.");
 });
 
 world.afterEvents.playerLeave.subscribe((event) => {
   selectedAnchors.delete(event.playerId);
+});
+
+world.afterEvents.playerSpawn.subscribe((event) => {
+  if (event.initialSpawn) {
+    event.player.sendMessage("§6[Create] §eCola Mecânica: segure a cola e toque em dois blocos para registrar uma conexão (máx. 16 blocos).");
+  }
 });
