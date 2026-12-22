@@ -1,33 +1,31 @@
-# AquaCraft 🌊
+# Create Bedrock Edition ⚙️
 
-Addon experimental de simulação de água para Minecraft Bedrock.
+Projeto experimental de addon de engenharia para Minecraft Bedrock. A proposta é criar máquinas e mecanismos inspirados no estilo de mods de automação, adaptados ao que a Bedrock Script API realmente permite.
 
-## Protótipo 0.3 — base da superfície variável
+## Estado atual
 
-- Motor de ondas calcula propagação em posições X/Z.
-- Cada posição pode assumir cinco níveis discretos de altura.
-- Adicionada a definição do bloco personalizado `aquacraft:wave_surface`.
-- Adicionados cinco modelos geométricos de alturas diferentes.
-- Separados Behavior Pack e Resource Pack.
+- Repositório renomeado e estrutura inicial identificada.
+- A antiga implementação AquaCraft (ondas) ainda está sendo substituída.
+- Nenhuma máquina ou sistema de estruturas móveis está pronto nesta versão.
 
-## Importante: estado de implementação
+## Plano de desenvolvimento
 
-Esta atualização adiciona os recursos e modelos-base da superfície variável, mas ainda NÃO faz a água vanilla subir e descer automaticamente. O script ainda precisa colocar/atualizar essas células no mundo e restaurá-las com segurança. Também é necessário validar a textura e a compatibilidade no Minecraft 1.26.60 Android antes de considerar a superfície pronta.
+1. Criar a primeira mecânica: cola para conectar blocos.
+2. Desenvolver um protótipo controlado de estruturas móveis, respeitando as limitações da Bedrock.
+3. Adicionar componentes mecânicos e fontes de rotação.
+4. Testar no Minecraft Bedrock Android, começando pela versão 1.26.60.
 
-A água vanilla não expõe uma propriedade de altura editável pela Script API. O bloco personalizado é uma representação visual separada, não uma alteração interna do bloco de água.
+## Limitações técnicas
+
+A Bedrock não oferece automaticamente a mesma simulação de contraptions do Create para Java. Cada mecânica será implementada e testada separadamente; recursos que a API não suportar não serão anunciados como funcionais.
 
 ## Estrutura
 
-- `manifest.json`: Behavior Pack e dependências.
-- `blocks/wave_surface.json`: bloco personalizado com cinco estados.
-- `scripts/main.js`: detecção de impacto.
-- `scripts/wave-engine.js`: simulação da propagação.
-- `resource_pack/`: manifesto, mapeamento visual e geometrias da superfície.
+- `manifest.json`: manifesto do Behavior Pack.
+- `scripts/`: lógica do addon.
+- `resource_pack/`: modelos, texturas e manifesto visual.
+- `.github/workflows/build-addon.yml`: empacotamento automático em `.mcaddon`.
 
-## Próximas etapas
+## Como obter o addon
 
-1. Testar se BP e RP carregam juntos no Bedrock Android.
-2. Ligar as células calculadas ao bloco de superfície sem substituir blocos importantes.
-3. Restaurar as posições quando a onda dissipar.
-4. Testar água rasa, profunda, correnteza, barcos e jogadores.
-5. Otimizar atualizações para evitar lag.
+Quando uma versão testável for publicada, o arquivo `.mcaddon` ficará disponível nas Releases deste repositório.
