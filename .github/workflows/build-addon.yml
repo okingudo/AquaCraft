@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,10 +24,22 @@ jobs:
           cd ../build
           zip -r AquaCraft.mcaddon AquaCraft_BP.mcpack AquaCraft_RP.mcpack
 
-      - name: Upload addon
+      - name: Upload addon artifact
         uses: actions/upload-artifact@v4
         with:
           name: AquaCraft-mcaddon
           path: build/AquaCraft.mcaddon
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish direct download release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: AquaCraft - versão mais recente
+          body: |
+            Download direto do addon AquaCraft para Minecraft Bedrock.
+            Baixe AquaCraft.mcaddon e abra o arquivo com o Minecraft.
+          files: build/AquaCraft.mcaddon
+          overwrite_files: true
+          make_latest: true
