@@ -1,11 +1,7 @@
 {
-  "resource_pack_name": "AquaCraft Resources",
+  "resource_pack_name": "Create Bedrock Edition Resources",
   "texture_name": "atlas.terrain",
   "padding": 8,
   "num_mip_levels": 4,
-  "texture_data": {
-    "aquacraft_water": {
-      "textures": "textures/blocks/aquacraft_water"
-    }
-  }
+  "texture_data": {}
 }
