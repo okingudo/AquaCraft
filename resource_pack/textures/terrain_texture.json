@@ -5,7 +5,7 @@
   "num_mip_levels": 4,
   "texture_data": {
     "aquacraft_water": {
-      "textures": "textures/blocks/water_still"
+      "textures": "textures/blocks/aquacraft_water"
     }
   }
 }
