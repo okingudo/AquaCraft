@@ -1,245 +1,63 @@
-import { BlockPermutation, system, world } from "@minecraft/server";
-import { WaveEngine } from "./wave-engine.js";
+import { world } from "@minecraft/server";
 
-const previousStates = new Map();
-const impactCooldowns = new Map();
-const placedOverlays = new Map();
+const GLUE_ITEM = "create_bedrock:mechanical_glue";
+const MAX_LINK_DISTANCE = 16;
+const selectedAnchors = new Map();
+const links = new Map();
 
-const waveEngine = new WaveEngine({
-  speed: 0.34,
-  maxRadius: 7,
-  maxAge: 34
-});
-
-const MIN_IMPACT_SPEED = 0.18;
-const MAX_IMPACT_SPEED = 1.35;
-const COOLDOWN_TICKS = 16;
-const UPDATE_EVERY_TICKS = 2;
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
+function distance(a, b) {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  const dz = a.z - b.z;
+  return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-function getBlock(dimension, x, y, z) {
-  try {
-    return dimension.getBlock({
-      x: Math.floor(x),
-      y: Math.floor(y),
-      z: Math.floor(z)
-    });
-  } catch {
-    return undefined;
-  }
-}
+world.afterEvents.itemUseOn.subscribe((event) => {
+  const player = event.source;
+  const item = event.itemStack;
+  const block = event.block;
+  if (!player || !item || item.typeId !== GLUE_ITEM || !block) return;
 
-function isWaterBlock(block) {
-  return !!block && (
-    block.typeId === "minecraft:water" ||
-    block.typeId.includes("water")
-  );
-}
+  const point = {
+    x: block.location.x,
+    y: block.location.y,
+    z: block.location.z,
+    dimensionId: player.dimension.id
+  };
+  const previous = selectedAnchors.get(player.id);
 
-function findWaterSurface(dimension, x, y, z) {
-  const baseY = Math.floor(y);
-  for (let offset = 2; offset >= -3; offset--) {
-    const waterY = baseY + offset;
-    const water = getBlock(dimension, x, waterY, z);
-    const above = getBlock(dimension, x, waterY + 1, z);
-    if (isWaterBlock(water) && above && (
-      above.typeId === "minecraft:air" ||
-      above.typeId === "aquacraft:wave_surface"
-    )) {
-      return waterY;
-    }
-  }
-  return undefined;
-}
-
-function entityTouchesWater(entity) {
-  const p = entity.location;
-  return !!findWaterSurface(entity.dimension, p.x, p.y, p.z);
-}
-
-function applyGentlePush(dimension, origin, strength, source) {
-  const radius = 2 + strength * 2;
-  let nearby;
-  try {
-    nearby = dimension.getEntities({ location: origin, maxDistance: radius });
-  } catch {
+  if (!previous) {
+    selectedAnchors.set(player.id, point);
+    player.sendMessage("§6[Create] §ePrimeiro bloco selecionado. Use a cola em outro bloco para conectar.");
     return;
   }
 
-  for (const entity of nearby) {
-    if (entity.id === source.id) continue;
-    const isPlayer = entity.typeId === "minecraft:player";
-    const isBoat = entity.typeId.includes("boat");
-    if (!isPlayer && !isBoat) continue;
-
-    const dx = entity.location.x - origin.x;
-    const dz = entity.location.z - origin.z;
-    const distance = Math.sqrt(dx * dx + dz * dz);
-    if (distance < 0.1 || distance > radius) continue;
-
-    const force = (0.015 + strength * 0.055) * (1 - distance / radius);
-    try {
-      entity.applyImpulse({
-        x: (dx / distance) * force,
-        y: isBoat ? 0.004 + strength * 0.012 : 0,
-        z: (dz / distance) * force
-      });
-    } catch {
-      // Entidade pode não aceitar impulso neste estado.
-    }
-  }
-}
-
-function findCrossedWaterSurface(dimension, x, fromY, toY, z) {
-  const high = Math.floor(Math.max(fromY, toY)) + 1;
-  const low = Math.floor(Math.min(fromY, toY)) - 1;
-
-  for (let waterY = high; waterY >= low; waterY--) {
-    const water = getBlock(dimension, x, waterY, z);
-    const above = getBlock(dimension, x, waterY + 1, z);
-
-    if (
-      isWaterBlock(water) &&
-      above &&
-      (above.typeId === "minecraft:air" || above.typeId === "aquacraft:wave_surface") &&
-      fromY > waterY + 0.05 &&
-      toY <= waterY + 1.15
-    ) {
-      return waterY;
-    }
+  if (previous.dimensionId !== point.dimensionId) {
+    selectedAnchors.delete(player.id);
+    player.sendMessage("§c[Create] A conexão precisa estar na mesma dimensão. Selecione novamente.");
+    return;
   }
 
-  return undefined;
-}
-
-function detectImpacts() {
-  for (const player of world.getAllPlayers()) {
-    let velocity;
-    try {
-      velocity = player.getVelocity();
-    } catch {
-      continue;
-    }
-
-    const position = player.location;
-    const old = previousStates.get(player.id);
-    const cooldownUntil = impactCooldowns.get(player.id) ?? 0;
-
-    if (
-      old &&
-      system.currentTick >= cooldownUntil &&
-      old.y > position.y &&
-      old.velocityY <= -MIN_IMPACT_SPEED
-    ) {
-      const surfaceY = findCrossedWaterSurface(
-        player.dimension,
-        position.x,
-        old.y,
-        position.y,
-        position.z
-      );
-
-      if (surfaceY !== undefined) {
-        const impactSpeed = Math.abs(old.velocityY);
-        const strength = clamp(
-          (impactSpeed - MIN_IMPACT_SPEED) /
-            (MAX_IMPACT_SPEED - MIN_IMPACT_SPEED),
-          0,
-          1
-        );
-
-        waveEngine.addImpact(
-          player.dimension.id,
-          position.x,
-          surfaceY,
-          position.z,
-          strength,
-          system.currentTick
-        );
-        applyGentlePush(
-          player.dimension,
-          { x: position.x, y: surfaceY + 1, z: position.z },
-          strength,
-          player
-        );
-        impactCooldowns.set(player.id, system.currentTick + COOLDOWN_TICKS);
-      }
-    }
-
-    previousStates.set(player.id, {
-      y: position.y,
-      velocityY: velocity.y
-    });
-  }
-}
-
-function applyWaveCells(cells) {
-  const current = new Map();
-
-  for (const cell of cells.values()) {
-    let dimension;
-    try {
-      dimension = world.getDimension(cell.dimensionId);
-    } catch {
-      continue;
-    }
-
-    const waterY = findWaterSurface(dimension, cell.x + 0.5, cell.y, cell.z + 0.5);
-    if (waterY === undefined) continue;
-
-    const overlayY = waterY + 1;
-    const block = getBlock(dimension, cell.x, overlayY, cell.z);
-    if (!block || (
-      block.typeId !== "minecraft:air" &&
-      block.typeId !== "aquacraft:wave_surface"
-    )) continue;
-
-    const key = cell.dimensionId + ":" + cell.x + ":" + overlayY + ":" + cell.z;
-    current.set(key, {
-      dimension,
-      x: cell.x,
-      y: overlayY,
-      z: cell.z,
-      heightStep: cell.heightStep
-    });
-
-    const previous = placedOverlays.get(key);
-    if (previous && previous.heightStep === cell.heightStep &&
-        block.typeId === "aquacraft:wave_surface") {
-      continue;
-    }
-
-    try {
-      const permutation = BlockPermutation.resolve("aquacraft:wave_surface", {
-        "aquacraft:height": cell.heightStep
-      });
-      block.setPermutation(permutation);
-    } catch {
-      // Se o bloco customizado não estiver ativo, não altera o mundo.
-    }
+  const distanceBetween = distance(previous, point);
+  if (distanceBetween > MAX_LINK_DISTANCE) {
+    selectedAnchors.set(player.id, point);
+    player.sendMessage("§c[Create] Muito longe! Primeiro ponto atualizado para este bloco.");
+    return;
   }
 
-  for (const [key, old] of placedOverlays) {
-    if (current.has(key)) continue;
-    const block = getBlock(old.dimension, old.x, old.y, old.z);
-    if (block && block.typeId === "aquacraft:wave_surface") {
-      try {
-        block.setType("minecraft:air");
-      } catch {
-        // Bloco pode ter sido descarregado ou substituído.
-      }
-    }
+  if (distanceBetween === 0) {
+    selectedAnchors.delete(player.id);
+    player.sendMessage("§e[Create] Seleção cancelada.");
+    return;
   }
 
-  placedOverlays.clear();
-  for (const [key, value] of current) placedOverlays.set(key, value);
-}
+  const id = player.id + ":" + String(world.getAbsoluteTime());
+  links.set(id, { a: previous, b: point, owner: player.id });
+  selectedAnchors.delete(player.id);
+  player.sendMessage("§6[Create] §aDois blocos conectados com cola mecânica!");
+  player.sendMessage("§7Protótipo: conexão registrada apenas durante esta sessão. Estruturas móveis ainda estão em desenvolvimento.");
+});
 
-system.runInterval(() => {
-  detectImpacts();
-  const cells = waveEngine.update(system.currentTick);
-  applyWaveCells(cells);
-}, UPDATE_EVERY_TICKS);
+world.afterEvents.playerLeave.subscribe((event) => {
+  selectedAnchors.delete(event.playerId);
+});
