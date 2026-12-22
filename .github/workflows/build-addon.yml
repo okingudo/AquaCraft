@@ -1,4 +1,4 @@
-name: Build AquaCraft addon
+name: Build Create Bedrock Edition addon
 
 on:
   push:
@@ -18,17 +18,17 @@ jobs:
       - name: Build mcpack files
         run: |
           mkdir -p build
-          zip -r build/AquaCraft_BP.mcpack manifest.json scripts blocks
+          zip -r build/Create_Bedrock_Edition_BP.mcpack manifest.json scripts blocks
           cd resource_pack
-          zip -r ../build/AquaCraft_RP.mcpack .
+          zip -r ../build/Create_Bedrock_Edition_RP.mcpack .
           cd ../build
-          zip -r AquaCraft.mcaddon AquaCraft_BP.mcpack AquaCraft_RP.mcpack
+          zip -r Create-Bedrock-Edition.mcaddon Create_Bedrock_Edition_BP.mcpack Create_Bedrock_Edition_RP.mcpack
 
       - name: Upload addon artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AquaCraft-mcaddon
-          path: build/AquaCraft.mcaddon
+          name: Create-Bedrock-Edition-mcaddon
+          path: build/Create-Bedrock-Edition.mcaddon
           if-no-files-found: error
           retention-days: 30
 
@@ -36,10 +36,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: AquaCraft - versão mais recente
+          name: Create Bedrock Edition - versão mais recente
           body: |
-            Download direto do addon AquaCraft para Minecraft Bedrock.
-            Baixe AquaCraft.mcaddon e abra o arquivo com o Minecraft.
-          files: build/AquaCraft.mcaddon
+            Build automático do Create Bedrock Edition.
+            Confira o README para saber o estado real das mecânicas.
+          files: build/Create-Bedrock-Edition.mcaddon
           overwrite_files: true
           make_latest: true
