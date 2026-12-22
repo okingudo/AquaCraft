@@ -93,23 +93,57 @@ function applyGentlePush(dimension, origin, strength, source) {
   }
 }
 
+function findCrossedWaterSurface(dimension, x, fromY, toY, z) {
+  const high = Math.floor(Math.max(fromY, toY)) + 1;
+  const low = Math.floor(Math.min(fromY, toY)) - 1;
+
+  for (let waterY = high; waterY >= low; waterY--) {
+    const water = getBlock(dimension, x, waterY, z);
+    const above = getBlock(dimension, x, waterY + 1, z);
+
+    if (
+      isWaterBlock(water) &&
+      above &&
+      (above.typeId === "minecraft:air" || above.typeId === "aquacraft:wave_surface") &&
+      fromY > waterY + 0.05 &&
+      toY <= waterY + 1.15
+    ) {
+      return waterY;
+    }
+  }
+
+  return undefined;
+}
+
 function detectImpacts() {
   for (const player of world.getAllPlayers()) {
-    let inWater;
     let velocity;
     try {
-      inWater = entityTouchesWater(player);
       velocity = player.getVelocity();
     } catch {
       continue;
     }
 
+    const position = player.location;
     const old = previousStates.get(player.id);
     const cooldownUntil = impactCooldowns.get(player.id) ?? 0;
 
-    if (old && !old.inWater && inWater && system.currentTick >= cooldownUntil) {
-      const impactSpeed = Math.abs(old.velocityY);
-      if (impactSpeed >= MIN_IMPACT_SPEED) {
+    if (
+      old &&
+      system.currentTick >= cooldownUntil &&
+      old.y > position.y &&
+      old.velocityY <= -MIN_IMPACT_SPEED
+    ) {
+      const surfaceY = findCrossedWaterSurface(
+        player.dimension,
+        position.x,
+        old.y,
+        position.y,
+        position.z
+      );
+
+      if (surfaceY !== undefined) {
+        const impactSpeed = Math.abs(old.velocityY);
         const strength = clamp(
           (impactSpeed - MIN_IMPACT_SPEED) /
             (MAX_IMPACT_SPEED - MIN_IMPACT_SPEED),
@@ -117,30 +151,26 @@ function detectImpacts() {
           1
         );
 
-        const surfaceY = findWaterSurface(
-          player.dimension,
-          player.location.x,
-          player.location.y,
-          player.location.z
+        waveEngine.addImpact(
+          player.dimension.id,
+          position.x,
+          surfaceY,
+          position.z,
+          strength,
+          system.currentTick
         );
-
-        if (surfaceY !== undefined) {
-          waveEngine.addImpact(
-            player.dimension.id,
-            player.location.x,
-            surfaceY,
-            player.location.z,
-            strength,
-            system.currentTick
-          );
-          applyGentlePush(player.dimension, player.location, strength, player);
-          impactCooldowns.set(player.id, system.currentTick + COOLDOWN_TICKS);
-        }
+        applyGentlePush(
+          player.dimension,
+          { x: position.x, y: surfaceY + 1, z: position.z },
+          strength,
+          player
+        );
+        impactCooldowns.set(player.id, system.currentTick + COOLDOWN_TICKS);
       }
     }
 
     previousStates.set(player.id, {
-      inWater,
+      y: position.y,
       velocityY: velocity.y
     });
   }
